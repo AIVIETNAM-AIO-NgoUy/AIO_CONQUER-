@@ -2,7 +2,7 @@ from pathlib import Path
 import pandas as pd
 
 
-FILE_PATH = Path(r"d:\AIO_CONQUER-\VNM.csv")
+FILE_PATH = Path(r"d:\AIO_CONQUER-\VN30_data\VNM.csv")
 
 
 def process_file(file_path):
@@ -84,8 +84,62 @@ def calculate_Sharpe_ratio(average_return, standard_deviation, rf):
     return (average_return - rf) / standard_deviation
 
 
+df = pd.read_csv("index_raw/VN30_INDEX_investing_raw.csv")
+
+
+df["Ngày"] = pd.to_datetime(df["Ngày"], format="mixed", dayfirst=True)
+df = df.sort_values("Ngày", ascending=True)
+
+df["Ngày"] = df["Ngày"].dt.strftime("%d/%m/%Y")
+df.to_csv("index_raw/VN30_INDEX_investing_raw.csv", index=False)
+
+
+def calculate_index_metrics(file_path):
+    index_df = pd.read_csv(file_path)
+    # Lấy riêng cột "% Thay đổi" 
+    raw_column = index_df["% Thay đổi"]
+    # Ép toàn bộ cột sang dạng chữ (string) để dùng được các hàm xử lý văn bản
+    text_column = raw_column.astype(str)
+
+    # Làm sạch chuỗi ký tự
+    # - Xóa dấu "%" (ví dụ: "1,25%" -> "1,25")
+    no_percent = text_column.str.replace("%", "", regex=False)
+    # - Đổi dấu phẩy thành dấu chấm  (ví dụ: "1,25" -> "1.25")
+    dot_decimal = no_percent.str.replace(",", ".", regex=False)
+    # - Xóa khoảng trắng thừa ở đầu/cuối nếu có (ví dụ: " 1.25 " -> "1.25")
+    clean_text = dot_decimal.str.strip()
+
+    # Bước 5: Chuyển từ dạng chữ sang dạng số thực (float)
+    # errors="coerce": nếu gặp ô bị lỗi/chữ rác (như "N/A", "-") thì ép thành NaN thay vì báo lỗi dừng code
+    numeric_percent = pd.to_numeric(clean_text, errors="coerce")
+
+    daily_returns = numeric_percent / 100
+
+    # Xóa bỏ tất cả các dòng bị trống hoặc lỗi (NaN)
+    valid_returns = daily_returns.dropna()
+
+    # Tính toán các chỉ số thống kê
+    mean_return = valid_returns.mean()           # Trung bình cộng lợi suất ngày
+    std_return = valid_returns.std(ddof=1)       # Độ lệch chuẩn mẫu (chia cho n - 1)
+    total_days = len(valid_returns)              # Tổng số phiên giao dịch hợp lệ
+
+    return {
+        "average_mean": mean_return,
+        "standard_deviation": std_return,
+        "count": total_days,
+    }
+
+def calculate_M2(Sharpe_ratio, index_standard_deviation, rf):
+    # M² = Sharpe ratio của VNM × độ lệch chuẩn của VN30 + Rf
+    return (Sharpe_ratio * index_standard_deviation) + rf
+
+
 
 if __name__ == "__main__":
+    index_metrics = calculate_index_metrics("index_raw/VN30_INDEX_investing_raw.csv")
+    print(f"Index average mean: {index_metrics['average_mean']:.2%}")
+    print(f"Index standard deviation: {index_metrics['standard_deviation']:.2%}")
+
     processed_df = process_file(FILE_PATH)
 
     metrics = calculate_return_metrics(processed_df)
@@ -99,6 +153,13 @@ if __name__ == "__main__":
         rf,
     )
     print(f"Sharpe ratio: {Sharpe_ratio:.4f}")
+
+    M2 = calculate_M2(
+        Sharpe_ratio,
+        index_metrics["standard_deviation"],
+        rf,
+    )
+    print(f"M²: {M2:.2%}")
 
     output_path = FILE_PATH.parent / f"processed_{FILE_PATH.name}"
     processed_df.to_csv(output_path, index=False)
