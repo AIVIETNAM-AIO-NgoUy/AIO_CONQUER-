@@ -5,9 +5,9 @@ import pandas as pd
 FILE_PATH = Path(r"d:\AIO_CONQUER-\VN30_data\VNM.csv")
 
 
-def process_file(file_path):
+def process_file(FILE_PATH):
     
-    df = pd.read_csv(file_path)
+    df = pd.read_csv(FILE_PATH)
 
     #Chuyển cột "Date" từ dạng chữ sang dạng Ngày tháng 
     df["Date"] = pd.to_datetime(df["Date"])
@@ -94,7 +94,7 @@ df["Ngày"] = df["Ngày"].dt.strftime("%d/%m/%Y")
 df.to_csv("index_raw/VN30_INDEX_investing_raw.csv", index=False)
 
 
-def calculate_index_metrics(file_path):
+def calculate_index_metrics(file_path=r"d:\AIO_CONQUER-\index_raw\VN30_INDEX_investing_raw.csv"):
     index_df = pd.read_csv(file_path)
     # Lấy riêng cột "% Thay đổi" 
     raw_column = index_df["% Thay đổi"]
@@ -133,6 +133,10 @@ def calculate_M2(Sharpe_ratio, index_standard_deviation, rf):
     # M² = Sharpe ratio của VNM × độ lệch chuẩn của VN30 + Rf
     return (Sharpe_ratio * index_standard_deviation) + rf
 
+def calculate_M2_alpha(calculate_M2, index_average_mean):
+    # M² alpha = M2 - Rm
+    return (calculate_M2 - index_average_mean) 
+
 
 
 if __name__ == "__main__":
@@ -160,6 +164,12 @@ if __name__ == "__main__":
         rf,
     )
     print(f"M²: {M2:.2%}")
+
+    M2_alpha = calculate_M2_alpha(
+        M2,
+        index_metrics["average_mean"],
+    )
+    print(f"M² alpha: {M2_alpha:.2%}")
 
     output_path = FILE_PATH.parent / f"processed_{FILE_PATH.name}"
     processed_df.to_csv(output_path, index=False)
