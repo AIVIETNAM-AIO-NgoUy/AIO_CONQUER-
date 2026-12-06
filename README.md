@@ -5,9 +5,9 @@
 Dự án xử lý dữ liệu lịch sử VNM và VN30 bằng Python/pandas để:
 
 - Sắp xếp và làm sạch dữ liệu theo thời gian.
-- Tính lợi suất trung bình và độ lệch chuẩn của VN30.
-- Tính lợi suất trung bình, độ lệch chuẩn và Sharpe ratio của VNM.
-- Tính chỉ số M² của danh mục VNM so với benchmark VN30.
+- Tính lợi suất trung bình và độ lệch chuẩn hàng năm của VN30.
+- Tính lợi suất trung bình, độ lệch chuẩn hàng năm và Sharpe ratio của VNM.
+- Tính chỉ số M² và M² alpha của danh mục VNM so với benchmark VN30.
 - Xuất dữ liệu VNM đã xử lý ra file CSV mới.
 
 ## 2. Cấu trúc thư mục
@@ -234,52 +234,74 @@ df["Return"] = df["Return"].where(dieu_kien)
 
 ## 9. Công thức thống kê
 
-### 9.1 Trung bình cộng VN30
+### 9.1 Trung bình lợi suất hàng năm VN30
+
+Code tính lợi suất trung bình hàng ngày trước, sau đó annualize bằng 252 phiên giao dịch:
 
 ```text
-μindex = (1 / n) × Σ rᵢ
+μdaily = (1 / n) × Σ rᵢ
+μannual = μdaily × 252
 ```
 
 Trong đó:
 
-- `rᵢ`: lợi suất theo phần trăm của phiên thứ `i`.
+- `rᵢ`: lợi suất theo phiên của VN30.
 - `n`: số phiên VN30 hợp lệ.
+- `252`: số phiên giao dịch thường được dùng để quy đổi sang năm.
 
 Cài đặt pandas:
 
 ```python
-valid_returns.mean()
+mean_return_day = valid_returns.mean()
+average_mean = mean_return_day * 252
 ```
 
-### 9.2 Độ lệch chuẩn mẫu VN30
+### 9.2 Độ lệch chuẩn hàng năm VN30
+
+Code tính độ lệch chuẩn mẫu theo phiên trước, sau đó annualize bằng căn bậc hai của 252:
 
 ```text
-σindex = √[Σ(rᵢ - μ)² / (n - 1)]
+σdaily = √[Σ(rᵢ - μdaily)² / (n - 1)]
+σannual = σdaily × √252
 ```
 
 Cài đặt pandas:
 
 ```python
-valid_returns.std(ddof=1)
+std_return_day = valid_returns.std(ddof=1)
+standard_deviation = std_return_day * (252 ** 0.5)
 ```
 
-Sử dụng `ddof=1` để tính độ lệch chuẩn mẫu, không phải độ lệch chuẩn toàn bộ mẫu.
+Sử dụng `ddof=1` để tính độ lệch chuẩn mẫu. Phép nhân với `√252` quy đổi độ lệch chuẩn theo phiên sang độ lệch chuẩn hàng năm.
 
-### 9.3 Trung bình và độ lệch chuẩn VNM
+### 9.3 Trung bình lợi suất và độ lệch chuẩn hàng năm VNM
 
-VNM sử dụng cùng quy tắc:
+VNM tính arithmetic mean và độ lệch chuẩn mẫu theo lợi suất phiên rồi áp dụng cùng quy tắc annualize:
+
+```text
+Average return annual = Average return daily × 252
+Standard deviation annual = Standard deviation daily × √252
+```
+
+Cài đặt:
 
 ```python
-average_return = valid_returns.mean()
-standard_deviation = valid_returns.std(ddof=1)
+valid_returns = df["Return"].dropna()
+average_return_day = valid_returns.mean()
+average_return = average_return_day * 252
+
+standard_deviation_day = valid_returns.std(ddof=1)
+standard_deviation = standard_deviation_day * (252 ** 0.5)
 ```
 
-Nếu không có dòng hợp lệ, hàm trả về `NaN` để tránh chia cho rỗng hoặc tính sai thống kê.
+Nếu không có dòng hợp lệ, cả hai chỉ số đều trả về `NaN`.
 
 ### 9.4 Sharpe ratio của VNM
 
+Sharpe ratio được tính sau khi cả lợi suất trung bình VNM và độ lệch chuẩn VNM đã ở thang đo hàng năm:
+
 ```text
-Sharpe ratio = (Average returnVNM - Rf) / Standard deviationVNM
+Sharpe ratio = (Average return annual VNM - Rf annual) / Standard deviation annual VNM
 ```
 
 Cài đặt:
@@ -292,55 +314,72 @@ def calculate_Sharpe_ratio(average_return, standard_deviation, rf):
     return (average_return - rf) / standard_deviation
 ```
 
-Hàm trả về `NaN` khi độ lệch chuẩn bằng `0` hoặc không xác định.
+Vì `rf` hiện được nhập trực tiếp trong chương trình, người dùng cần nhập lãi suất phi rủi ro ở thang đo hàng năm để kết quả nhất quán. Hàm trả về `NaN` khi độ lệch chuẩn bằng `0` hoặc không xác định.
 
-### 9.5 M²
+### 9.5 M² và M² alpha
+
+M² của VNM sử dụng độ lệch chuẩn hàng năm của VN30:
 
 ```text
-M² = Sharpe ratioVNM × σindex + Rf
+M² = Sharpe ratio annual VNM × σannual index + Rf annual
+M² alpha = M² - Rannual index
 ```
 
 Trong đó:
 
-- `Sharpe ratioVNM`: hiệu quả rủi ro điều chỉnh của VNM.
-- `σindex`: độ lệch chuẩn mẫu của VN30.
-- `Rf`: lợi suất phi rủi ro.
+- `Sharpe ratio annual VNM`: Sharpe ratio tính trên thang đo hàng năm.
+- `σannual index`: độ lệch chuẩn hàng năm của VN30.
+- `Rf annual`: lợi suất phi rủi ro hàng năm.
+- `Rannual index`: lợi suất trung bình hàng năm của VN30.
 
 Cài đặt:
 
 ```python
 def calculate_M2(Sharpe_ratio, index_standard_deviation, rf):
     return (Sharpe_ratio * index_standard_deviation) + rf
+
+def calculate_M2_alpha(calculate_M2, index_average_mean):
+    return calculate_M2 - index_average_mean
 ```
 
-M² được quy về cùng thang đo `%` với `Rf` và độ lệch chuẩn index.
+M² được quy về thang đo phần trăm hàng năm. M² alpha cho biết phần chênh lệch giữa M² của VNM và lợi suất benchmark VN30.
 
 ## 10. Đơn vị và tính nhất quán
 
-VNM và VN30 trong triển khai hiện tại đang được tính theo dữ liệu hàng ngày. Vì vậy:
-
-- `Rf` được nhập ở dạng thập phân theo ngày nếu lợi suất VNM và VN30 cũng là lợi suất theo ngày.
-- Khi cần so sánh theo năm, lợi suất trung bình và độ lệch chuẩn có thể được annualize trước, ví dụ:
+Chương trình hiện đã annualize đồng thời các chỉ số sau:
 
 ```text
-Mean annual = Mean daily × 252
-Vol annual = Vol daily × √252
-Sharpe annual = (Mean annual - Rf annual) / Vol annual
+Mean annual VN30 = Mean daily VN30 × 252
+Vol annual VN30 = Vol daily VN30 × √252
+
+Mean annual VNM = Mean daily VNM × 252
+Vol annual VNM = Vol daily VNM × √252
 ```
 
-Hiện tại code không tự annualize. Nếu nhập `Rf = 0.05` tức `5%` hàng năm nhưng dùng lợi suất hàng ngày để tính Sharpe ratio, kết quả Sharpe và M² có thể không nhất quán về mặt chu kỳ.
+Quy ước hiện tại:
+
+- VN30 và VNM đều dùng số phiên giao dịch `252` để quy đổi mean sang năm.
+- Độ lệch chuẩn được quy đổi bằng `√252`, không nhân trực tiếp với `252`.
+- `Rf` cần được nhập dưới dạng thập phân hàng năm, ví dụ `0.05` tương ứng `5%`/năm.
+- Sharpe ratio và M² chỉ có ý nghĩa nhất quán khi lợi suất trung bình VNM, độ lệch chuẩn VNM, độ lệch chuẩn VN30 và `Rf` đều dùng cùng thang đo hàng năm.
+
+```text
+Sharpe annual = (Mean annual VNM - Rf annual) / Vol annual VNM
+M² annual = Sharpe annual × Vol annual VN30 + Rf annual
+```
 
 ## 11. Đầu ra
 
-Chương trình in ra:
+Chương trình in ra các chỉ số đã annualize:
 
 ```text
-Index average mean
-Index standard deviation
-Average return
-Standard deviation
-Sharpe ratio
-M²
+Index average mean (hàng năm)
+Index standard deviation (hàng năm)
+Average return (hàng năm)
+Standard deviation (hàng năm)
+Sharpe ratio (hàng năm)
+M² (hàng năm)
+M² alpha (hàng năm)
 ```
 
 Kết quả VNM sau tiền xử lý được lưu tại:
@@ -356,47 +395,7 @@ File này gồm các cột dữ liệu gốc còn lại, cột `Return`, và lo�
 - Dữ liệu return nằm ngoài ngưỡng `-7.01%` đến `7.01%` được đặt thành `NaN`.
 - Dòng đầu tiên không thể tính return bằng `pct_change()`.
 
-## 12. Xử lý lỗi thường gặp
-
-### 12.1 `FileNotFoundError`
-
-Nguyên nhân thường gặp:
-
-- Chạy script không đứng tại thư mục gốc dự án.
-- Đường dẫn tới file VNM hoặc VN30 không tồn tại.
-
-Khuyến nghị:
-
-```powershell
-cd d:\AIO_CONQUER-
-py process_data/process.py
-```
-
-### 12.2 `PermissionError`
-
-Nguyên nhân: file CSV đang mở trong Excel hoặc bị ứng dụng khác khóa.
-
-Cách xử lý:
-
-- Đóng file CSV trước khi chạy.
-- Không ghi đè file khi file đang mở.
-- Chạy terminal với quyền phù hợp.
-
-### 12.3 Ngày không đọc được
-
-Nếu `Ngày` hoặc `Date` chứa nhiều định dạng, dùng parser hỗn hợp:
-
-```python
-pd.to_datetime(..., format="mixed", dayfirst=True)
-```
-
-Nếu dữ liệu chỉ dùng một định dạng nhất quán, truyền `format` cụ thể sẽ tăng độ chắc chắn:
-
-```python
-pd.to_datetime(..., format="%d/%m/%Y")
-```
-
-### 12.4 Giá trị bị `NaN`
+## 12. Giá trị bị `NaN`
 
 Luật xử lý hiện tại loại `NaN` khi tính mean và standard deviation bằng `.dropna()`.
 
