@@ -66,10 +66,12 @@ def calculate_return_metrics(df):
         }
 
     # arithmetic mean các mức Return
-    average_return = valid_returns.mean()
+    average_return_day = valid_returns.mean()
+    average_return = average_return_day * 252  # annualized return assuming 252 trading days
 
     # Độ lệch chuẩn mẫu (chia cho n - 1)
-    standard_deviation = valid_returns.std(ddof=1)
+    standard_deviation_day = valid_returns.std(ddof=1)
+    standard_deviation = standard_deviation_day * (252 ** 0.5)  # annualized standard deviation
 
     return {
         "average_return": average_return,
@@ -119,13 +121,13 @@ def calculate_index_metrics(file_path=r"d:\AIO_CONQUER-\index_raw\VN30_INDEX_inv
     valid_returns = daily_returns.dropna()
 
     # Tính toán các chỉ số thống kê
-    mean_return = valid_returns.mean()           # Trung bình cộng lợi suất ngày
-    std_return = valid_returns.std(ddof=1)       # Độ lệch chuẩn mẫu (chia cho n - 1)
+    mean_return_day = valid_returns.mean()           # Trung bình cộng lợi suất ngày
+    std_return_day = valid_returns.std(ddof=1)       # Độ lệch chuẩn mẫu (chia cho n - 1)
     total_days = len(valid_returns)              # Tổng số phiên giao dịch hợp lệ
 
     return {
-        "average_mean": mean_return,
-        "standard_deviation": std_return,
+        "average_mean": mean_return_day * 252,  # annualized return assuming 252 trading days
+        "standard_deviation": std_return_day * (252 ** 0.5),  # annualized standard deviation
         "count": total_days,
     }
 
