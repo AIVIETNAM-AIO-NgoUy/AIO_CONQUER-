@@ -413,3 +413,86 @@ Cần kiểm tra nguyên nhân `NaN` khi:
 - Độ lệch chuẩn VN30 lấy từ dữ liệu `% Thay đổi` sẵn có, không tính lại từ giá đóng cửa hoặc giá điều chỉnh.
 - Điều kiện loại giá trị vượt `±7.01%` là quy tắc cụ thể của dự án, không phải quy tắc sinh ra bởi pandas.
 - Chương trình chưa kiểm tra trùng ngày, missing trading sessions, timezone hoặc đồng bộ ngày VNM với VN30.
+
+## 14. Tính Drawdown cho VNM và VN30
+
+File `src/cal_drawdown.py` tính Maximum Drawdown cho hai tài sản:
+
+- VNM: sử dụng giá điều chỉnh `Adj Close` từ file `data/processed/processed_VNM.csv`.
+- VN30: sử dụng chỉ số `Lần cuối` từ file `data/raw/VN30.csv`.
+
+
+### 14.1 Drawdown là gì
+
+Drawdown đo mức giảm của giá hoặc chỉ số so với đỉnh cao nhất đã đạt trước đó:
+
+```text
+Drawdownₜ = (Giá trị đỉnhₜ - Giá trị hiện tạiₜ) / Giá trị đỉnhₜ
+```
+
+Trong đó `Giá trị đỉnhₜ` là đỉnh cao nhất tích lũy từ đầu chuỗi đến thời điểm `t`.
+
+Drawdown được biểu diễn bằng số dương:
+
+- `0%`: tài sản đang ở đỉnh tích lũy.
+- `20%`: tài sản đang thấp hơn đỉnh trước đó `20%`.
+- Maximum Drawdown: mức giảm lớn nhất đã xuất hiện trong chuỗi dữ liệu.
+
+### 14.2 Quy trình tính Drawdown VNM
+
+File đọc bảng VNM đã xử lý từ `process.py`:
+
+```python
+vnm_df = pd.read_csv(VNM_PROCESSED_PATH)
+```
+
+Sau đó:
+
+1. Chuyển cột `Date` sang kiểu datetime.
+2. Sắp xếp bảng theo `Date` tăng dần.
+3. Tìm giá `Adj Close` cao nhất và thấp nhất.
+4. Tạo cột `Peak` bằng đỉnh cao nhất tích lũy:
+
+```python
+df["Peak"] = df["Adj Close"].cummax()
+```
+
+5. Tính mức Drawdown hàng ngày:
+
+```python
+df["Drawdown"] = (df["Peak"] - df["Adj Close"]) / df["Peak"]
+```
+
+6. Maximum Drawdown là giá trị lớn nhất:
+
+```python
+maximum_drawdown = df["Drawdown"].max()
+```
+
+### 14.3 Quy trình tính Drawdown VN30
+
+File đọc dữ liệu VN30 thô:
+
+```python
+vn30_df = pd.read_csv(VN30_RAW_PATH)
+```
+
+Sau đó thực hiện:
+
+1. Chuyển cột `Ngày` sang kiểu datetime theo định dạng `dd/mm/YYYY`.
+2. Sắp xếp bảng theo `Ngày` từ ngày cũ nhất đến ngày mới nhất.
+3. Chuyển cột `Lần cuối` từ chuỗi sang số.
+4. Loại dấu phẩy ngăn cách hàng nghìn:
+5. Tìm chỉ số VN30 cao nhất và thấp nhất ở cột `Lần cuối`.
+6. Tạo cột đỉnh tích lũy:
+7. Tìm Maximum Drawdown:
+
+```python
+maximum_drawdown = df["Drawdown"].max()
+```
+
+
+
+
+
+

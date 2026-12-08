@@ -1,8 +1,10 @@
 from pathlib import Path
 import pandas as pd
 
+from config import VNM_RAW_PATH, VNM_PROCESSED_PATH, VN30_RAW_PATH, VN30_PROCESSED_PATH
 
-FILE_PATH = Path(r"d:\AIO_CONQUER-\VN30_data\VNM.csv")
+
+FILE_PATH = VNM_RAW_PATH
 
 
 def process_file(FILE_PATH):
@@ -86,17 +88,7 @@ def calculate_Sharpe_ratio(average_return, standard_deviation, rf):
     return (average_return - rf) / standard_deviation
 
 
-df = pd.read_csv("index_raw/VN30_INDEX_investing_raw.csv")
-
-
-df["Ngày"] = pd.to_datetime(df["Ngày"], format="mixed", dayfirst=True)
-df = df.sort_values("Ngày", ascending=True)
-
-df["Ngày"] = df["Ngày"].dt.strftime("%d/%m/%Y")
-df.to_csv("index_raw/VN30_INDEX_investing_raw.csv", index=False)
-
-
-def calculate_index_metrics(file_path=r"d:\AIO_CONQUER-\index_raw\VN30_INDEX_investing_raw.csv"):
+def calculate_index_metrics(file_path=VN30_RAW_PATH):
     index_df = pd.read_csv(file_path)
     # Lấy riêng cột "% Thay đổi" 
     raw_column = index_df["% Thay đổi"]
@@ -138,8 +130,6 @@ def calculate_M2(Sharpe_ratio, index_standard_deviation, rf):
 def calculate_M2_alpha(calculate_M2, index_average_mean):
     # M² alpha = M2 - Rm
     return (calculate_M2 - index_average_mean) 
-
-
 
 if __name__ == "__main__":
     index_metrics = calculate_index_metrics("index_raw/VN30_INDEX_investing_raw.csv")
